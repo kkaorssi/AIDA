@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    network_mode: host
+    volumes:
+      - .:/app
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+      - ./outputs:/app/outputs
+    env_file:
+      - .env
+    command: uvicorn main:app --host 0.0.0.0 --port 18080 --reload

@@ -1,0 +1,16 @@
+{
+  "name": "AIDA",
+  "image": "python:3.11",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.ruff",
+        "mtxr.sqltools",
+        "github.vscode-github-actions"
+      ]
+    }
+  },
+  "postCreateCommand": "pip install poetry && poetry install",
+  "forwardPorts": [8000, 5000]
+}

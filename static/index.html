@@ -1,0 +1,2715 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIDA</title>
+<style>
+/* ── Reset ────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* ── Tokens ───────────────────────────────────── */
+:root {
+  --bg:           #ffffff;
+  --bg-surface:   #f7f7f8;
+  --bg-hover:     #efefef;
+  --border:       #e5e5e5;
+  --text:         #111111;
+  --text-muted:   #666666;
+  --accent:       #378ADD;
+  --accent-dim:   rgba(55,138,221,.1);
+  --success:      #639922;
+  --success-dim:  rgba(99,153,34,.12);
+  --danger:       #C0392B;
+  --radius-card:  8px;
+  --radius-btn:   6px;
+  --topbar-h:     48px;
+  --left-w:       200px;
+  --right-w:      210px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:         #1a1a1a;
+    --bg-surface: #252526;
+    --bg-hover:   #2d2d2d;
+    --border:     #333333;
+    --text:       #e8e8e8;
+    --text-muted: #999999;
+  }
+}
+
+/* ── Buttons ──────────────────────────────────── */
+button {
+  font-family: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--bg-surface);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--bg-hover); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover:not(:disabled) { background: #2a6db5; border-color: #2a6db5; }
+.btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+.btn-success:hover:not(:disabled) { background: #527d1b; border-color: #527d1b; }
+.btn-danger  { background: var(--danger);  color: #fff; border-color: var(--danger);  }
+.btn-danger:hover:not(:disabled)  { background: #a93226; border-color: #a93226; }
+
+/* ── Badges ───────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.badge-accent  { background: var(--accent);  color: #fff; border-color: var(--accent); }
+.badge-success { background: var(--success); color: #fff; border-color: var(--success); }
+.badge-warn    { color: var(--danger); border-color: var(--danger); }
+
+/* ── Utility ──────────────────────────────────── */
+.hidden { display: none !important; }
+
+/* ── Multi-unit diff list ─────────────────────── */
+.diff-area {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 110px;
+}
+.diff-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.diff-item-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+
+/* ════════════════════════════════════════════════
+   SCREEN 1 — Upload
+════════════════════════════════════════════════ */
+#screen-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+.upload-wordmark {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.5px;
+  margin-bottom: 32px;
+}
+.drop-zone {
+  width: 100%;
+  max-width: 460px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-card);
+  padding: 48px 24px;
+  text-align: center;
+  cursor: pointer;
+}
+.drop-zone:hover,
+.drop-zone.drag-over { border-color: var(--accent); background: var(--accent-dim); }
+.drop-zone-icon  { font-size: 36px; margin-bottom: 12px; }
+.drop-zone-label { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+.drop-zone-sub   { font-size: 12px; color: var(--text-muted); }
+#file-input { display: none; }
+.upload-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  margin-top: 14px;
+}
+#selected-filename {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#upload-error {
+  width: 100%;
+  max-width: 460px;
+  margin-top: 8px;
+  min-height: 16px;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+/* ════════════════════════════════════════════════
+   SCREEN 2/3 — Editor shell
+════════════════════════════════════════════════ */
+#screen-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* Top bar */
+.topbar {
+  height: var(--topbar-h);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+}
+.topbar-filename {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* Workspace */
+.workspace {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ── Left panel ───────────────────────────────── */
+.panel-left {
+  width: var(--left-w);
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.panel-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+  padding: 12px 12px 6px;
+  flex-shrink: 0;
+}
+#section-tree {
+  flex: 1;
+  overflow-y: auto;
+}
+.tree-empty {
+  padding: 10px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+.tree-item:hover { background: var(--bg-hover); }
+.tree-item.selected {
+  background: var(--accent-dim);
+  border-left-color: var(--accent);
+  color: var(--accent);
+}
+.tree-depth-2 { padding-left: 22px; }
+.tree-depth-3 { padding-left: 34px; }
+.tree-depth-4 { padding-left: 46px; }
+.tree-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--border);
+  flex-shrink: 0;
+}
+.tree-dot.approved { background: var(--success); }
+.tree-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-toggle {
+  font-size: 9px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  width: 10px;
+  text-align: center;
+  user-select: none;
+}
+.tree-para {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.tree-para.hidden { display: none !important; }
+
+/* ── Left-panel resize handle ─────────────────── */
+.resize-handle {
+  width: 4px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s;
+  z-index: 10;
+}
+.resize-handle:hover,
+.resize-handle.dragging { background: var(--accent); }
+.panel-left-footer {
+  border-top: 1px solid var(--border);
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+.summary-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+#doc-summary {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── Center panel ─────────────────────────────── */
+.panel-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.center-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.center-topbar-spacer { flex: 1; }
+.center-body {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Idle view */
+#view-idle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  gap: 10px;
+  overflow-y: auto;
+}
+#edit-request {
+  flex: 1;
+  min-height: 120px;
+  resize: none;
+  font-family: inherit;
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  line-height: 1.5;
+}
+#edit-request:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.idle-actions { display: flex; justify-content: flex-end; }
+
+/* Streaming view */
+#view-streaming {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  padding: 14px;
+  gap: 10px;
+}
+.stream-status {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.stream-status::before {
+  content: '';
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: blink 1s ease-in-out infinite;
+}
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:.25; } }
+#stream-output {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Result view */
+#view-result {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  padding: 14px;
+  gap: 10px;
+  overflow-y: auto;
+}
+.result-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  background: var(--bg-surface);
+}
+.box-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.reasoning-body {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.55;
+}
+.diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  flex: 1;
+}
+.diff-pane {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  min-height: 110px;
+  overflow-y: auto;
+}
+.diff-pane-after { border-color: var(--success); }
+.diff-label-after { color: var(--success); }
+.diff-text {
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.action-left  { display: flex; gap: 8px; }
+.action-right { display: flex; gap: 8px; }
+.reindex-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* ── Right panel ──────────────────────────────── */
+#panel-right {
+  width: var(--right-w);
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+#panel-right.open { display: flex; }
+
+/* Collapsed handle — shown when panel is hidden but result exists */
+#panel-right-handle {
+  width: 24px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 10px;
+  gap: 4px;
+}
+#panel-right-handle:hover { background: var(--bg-hover); }
+#panel-right-handle.visible { display: flex; }
+.handle-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.right-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.right-header-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+}
+#btn-hide-right { font-size: 11px; padding: 3px 8px; }
+
+.tab-bar {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.tab-btn {
+  flex: 1;
+  font-size: 12px;
+  padding: 7px 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.tab-btn:hover { background: var(--bg-hover); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
+
+.tab-pane {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: none;
+}
+.tab-pane.active { display: block; }
+
+.rag-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+.rag-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.rag-type {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.rag-score { font-size: 10px; color: var(--accent); font-weight: 600; }
+.rag-snippet {
+  color: var(--text-muted);
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.validate-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.validate-row:last-child { border-bottom: none; }
+.validate-key { color: var(--text-muted); }
+.validate-val { font-weight: 500; }
+.v-ok   { color: var(--success); }
+.v-fail { color: var(--danger);  }
+.v-neutral { color: var(--text); }
+
+/* ════════════════════════════════════════════════
+   SCREEN 1.5 — Mode selection
+════════════════════════════════════════════════ */
+#screen-mode-select {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+  gap: 8px;
+}
+.mode-select-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.mode-select-subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+.mode-cards {
+  display: flex;
+  gap: 16px;
+  width: 100%;
+  max-width: 520px;
+}
+.mode-card {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-surface);
+}
+.mode-card h3 { font-size: 15px; font-weight: 600; }
+.mode-card p  { font-size: 13px; color: var(--text-muted); line-height: 1.5; flex: 1; }
+
+/* ════════════════════════════════════════════════
+   SCREEN 1.6 — Draft input + progress
+════════════════════════════════════════════════ */
+#screen-draft-input {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 32px 24px;
+  gap: 14px;
+}
+.draft-header {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.draft-header-text { display: flex; flex-direction: column; gap: 2px; }
+.draft-title    { font-size: 16px; font-weight: 600; }
+.draft-subtitle { font-size: 12px; color: var(--text-muted); }
+#draft-background {
+  width: 100%;
+  max-width: 600px;
+  min-height: 180px;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px;
+}
+#draft-background:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+.draft-actions {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#draft-error {
+  width: 100%;
+  max-width: 600px;
+  min-height: 16px;
+  font-size: 12px;
+  color: var(--danger);
+}
+#draft-progress {
+  width: 100%;
+  max-width: 600px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+#draft-status {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#draft-status.active::before {
+  content: '';
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: blink 1s ease-in-out infinite;
+}
+#draft-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.draft-unit-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  font-size: 12px;
+}
+.draft-unit-id      { font-weight: 600; color: var(--text-muted); margin-bottom: 3px; }
+.draft-unit-preview {
+  color: var(--text);
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* ── Fill-mode badges (Phase 4) ────────── */
+.slot-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+  color: #fff;
+  background: #6b7280;
+}
+.slot-badge--direct_fill   { background: #059669; }
+.slot-badge--template_fill { background: #2563eb; }
+.slot-badge--llm_generate  { background: #ca8a04; }
+.slot-badge--author_manual { background: #dc2626; }
+.slot-badge--skip          { background: #6b7280; }
+
+/* ── Slot-type legend (beta audit) ───────────────────────── */
+.slot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 6px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  background: var(--bg-surface);
+}
+.slot-legend .slot-badge { margin-right: 0; }
+
+.draft-unit-row--manual {
+  border-color: #dc2626;
+  background: #fff5f5;
+}
+.draft-unit-row--manual .draft-unit-guidance {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #7f1d1d;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+.draft-diff-badge-row {
+  margin-bottom: 4px;
+}
+.draft-diff-manual-note {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #7f1d1d;
+  line-height: 1.4;
+  background: #fff5f5;
+  border-left: 3px solid #dc2626;
+  padding: 4px 8px;
+  white-space: pre-wrap;
+}
+
+/* ── Section skeletons for manual slots (Phase 5-A) ────────── */
+.section-skeleton {
+  margin-top: 6px;
+  padding: 6px 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #4b5563;
+  line-height: 1.5;
+}
+.section-skeleton-title {
+  font-weight: 700;
+  color: #991b1b;
+  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.section-skeleton-bullets {
+  margin: 0 0 0 16px;
+  padding: 0;
+}
+.section-skeleton-bullets li {
+  margin-bottom: 2px;
+  color: #1f2937;
+}
+.section-skeleton-contract {
+  margin-top: 4px;
+  font-style: italic;
+  color: #7f1d1d;
+  font-size: 10px;
+}
+.section-skeleton-type-tag {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: middle;
+  color: #991b1b;
+  background: #fee2e2;
+  text-transform: uppercase;
+}
+.section-skeleton-guidance {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed #fecaca;
+  font-size: 10px;
+  color: #6b7280;
+  white-space: pre-wrap;
+}
+
+/* ── Inline manual authoring (Phase 6-A) ────────────────────── */
+.manual-author-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+}
+.manual-author-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #374151;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.manual-author-counter {
+  font-weight: 400;
+  color: #9ca3af;
+  font-size: 10px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.manual-author-textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #111827;
+  border: 1px solid #d1d5db;
+  border-radius: 3px;
+  background: #fff;
+  resize: vertical;
+  box-sizing: border-box;
+}
+.manual-author-textarea:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12);
+}
+.manual-author-tools {
+  margin-top: 6px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.manual-author-tools button {
+  font-size: 11px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.manual-author-tools button:hover {
+  background: #f3f4f6;
+}
+.manual-author-status {
+  margin-left: auto;
+  font-size: 10px;
+  color: #6b7280;
+  align-self: center;
+}
+.manual-author-status--saved { color: #047857; }
+
+/* ── Review preview / diff surface (Phase next) ───────────── */
+.draft-diff-actions {
+  margin-top: 6px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.draft-diff-actions button {
+  font-size: 11px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.draft-diff-actions button:hover {
+  background: #f3f4f6;
+}
+.draft-diff-inline-preview {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fafafa;
+  font-size: 12px;
+  line-height: 1.6;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.draft-review-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.draft-review-toolbar button {
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.draft-review-toolbar button:hover {
+  background: #f3f4f6;
+}
+#draft-full-preview {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fafafa;
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+/* HTML produced by the server-side preview renderer */
+.aida-preview { font-size: 13px; line-height: 1.6; color: #1f2937; }
+.aida-preview h1,
+.aida-preview h2,
+.aida-preview h3,
+.aida-preview h4 {
+  margin: 14px 0 6px;
+  font-weight: 600;
+  color: #111827;
+}
+.aida-preview h1 { font-size: 16px; }
+.aida-preview h2 { font-size: 14px; }
+.aida-preview h3 { font-size: 13px; }
+.aida-preview h4 { font-size: 12px; color: #374151; }
+.aida-preview p  { margin: 4px 0 8px; }
+.aida-preview table.aida-preview-table {
+  border-collapse: collapse;
+  margin: 6px 0 10px;
+  font-size: 12px;
+}
+.aida-preview table.aida-preview-table th,
+.aida-preview table.aida-preview-table td {
+  border: 1px solid #d1d5db;
+  padding: 4px 8px;
+  vertical-align: top;
+}
+.aida-preview table.aida-preview-table th {
+  background: #f3f4f6;
+  font-weight: 600;
+  color: #374151;
+}
+.aida-preview .aida-preview-del {
+  background: #fee2e2;
+  color: #991b1b;
+  text-decoration: line-through;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+.aida-preview .aida-preview-ins {
+  background: #d1fae5;
+  color: #065f46;
+  text-decoration: none;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+.aida-preview .aida-preview-changed { outline: 1px dashed #f59e0b; outline-offset: 2px; }
+.aida-preview .aida-fill-direct_fill   { background: rgba(5,150,105,0.06); }
+.aida-preview .aida-fill-template_fill { background: rgba(37,99,235,0.06); }
+.aida-preview .aida-fill-llm_generate  { background: rgba(202,138,4,0.06); }
+.aida-preview .aida-fill-author_manual { background: rgba(220,38,38,0.06); }
+
+/* ── Unit content preview (idle view) ────────── */
+#unit-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  flex-shrink: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.unit-preview-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.unit-preview-type {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+}
+#unit-preview-content {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#unit-preview-content.empty { color: var(--text-muted); font-style: italic; }
+
+/* ════════════════════════════════════════════════
+   Draft review screen
+════════════════════════════════════════════════ */
+#draft-review {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.draft-review-summary {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.draft-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.draft-diff-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.draft-diff-header {
+  padding: 5px 10px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.draft-diff-panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.draft-diff-before,
+.draft-diff-after {
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.draft-diff-before { color: var(--text-muted); }
+.draft-diff-after  { border-left: 1px solid var(--border); color: var(--text); }
+.draft-diff-pane-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  margin-bottom: 4px;
+}
+.draft-diff-before .draft-diff-pane-label { color: var(--text-muted); }
+.draft-diff-after  .draft-diff-pane-label { color: var(--success); }
+.draft-review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════
+     SCREEN 1 — Upload
+════════════════════════════════════════════ -->
+<div id="screen-upload">
+  <div class="upload-wordmark">AIDA</div>
+
+  <div class="drop-zone" id="drop-zone">
+    <div class="drop-zone-icon">📄</div>
+    <div class="drop-zone-label">HWPX 파일을 드래그하거나 클릭하여 선택</div>
+    <div class="drop-zone-sub">.hwpx 전용 &middot; 최대 50&thinsp;MB</div>
+  </div>
+  <input type="file" id="file-input" accept=".hwpx">
+
+  <div class="upload-row">
+    <span id="selected-filename">파일을 선택하세요</span>
+    <button id="btn-upload" class="btn-primary">업로드</button>
+  </div>
+  <div id="upload-error"></div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN 1.5 — Mode selection
+════════════════════════════════════════════ -->
+<div id="screen-mode-select" class="hidden">
+  <p class="mode-select-title" id="mode-select-title">업로드 완료</p>
+  <p class="mode-select-subtitle">작업 모드를 선택하세요</p>
+  <div class="mode-cards">
+    <div class="mode-card">
+      <h3>편집 모드</h3>
+      <p>기존 문서의 내용을 부분 수정합니다</p>
+      <button id="btn-mode-edit" class="btn-primary">편집 시작</button>
+    </div>
+    <div class="mode-card">
+      <h3>초안 생성 모드</h3>
+      <p>양식에 맞게 초안을 자동 생성합니다</p>
+      <button id="btn-mode-draft" class="btn-primary">초안 생성 시작</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN 1.6 — Draft input + streaming progress
+════════════════════════════════════════════ -->
+<div id="screen-draft-input" class="hidden">
+  <div class="draft-header">
+    <button id="btn-draft-back">← 뒤로</button>
+    <div class="draft-header-text">
+      <div class="draft-title">초안 생성 모드</div>
+      <div class="draft-subtitle">배경 정보를 입력하면 모든 섹션을 자동으로 채웁니다</div>
+    </div>
+  </div>
+  <textarea id="draft-background"
+    placeholder="예: 당사는 건설업 전문 중소기업으로, 이번 과제는 AI 기반 안전관리 시스템 개발입니다. 주요 기술은 컴퓨터 비전과 엣지 컴퓨팅이며…"></textarea>
+  <div id="draft-actions" class="draft-actions">
+    <button id="btn-draft-start" class="btn-primary">초안 생성</button>
+  </div>
+  <div id="draft-error"></div>
+  <div id="draft-progress">
+    <div id="draft-status"></div>
+    <div id="draft-progress-list"></div>
+  </div>
+  <div id="draft-review" class="hidden">
+    <div id="draft-review-summary" class="draft-review-summary"></div>
+    <div class="slot-legend" aria-label="슬롯 유형 범례">
+      <span class="slot-badge slot-badge--direct_fill">DIRECT</span>입력한 배경에서 바로 채움
+      <span class="slot-badge slot-badge--template_fill">TEMPLATE</span>양식 규칙으로 채움
+      <span class="slot-badge slot-badge--llm_generate">AI</span>LLM이 생성
+      <span class="slot-badge slot-badge--author_manual">MANUAL</span>직접 작성 필요
+      <span class="slot-badge slot-badge--skip">SKIP</span>건너뜀
+    </div>
+    <div class="draft-review-toolbar">
+      <button id="btn-draft-full-preview" type="button">전체 문서 미리보기</button>
+      <button id="btn-draft-hide-preview" type="button" class="hidden">미리보기 닫기</button>
+    </div>
+    <div id="draft-full-preview" class="hidden"></div>
+    <div id="draft-review-list" class="draft-review-list"></div>
+    <div class="draft-review-actions">
+      <button id="btn-draft-cancel">취소</button>
+      <button id="btn-draft-approve" class="btn-success">전체 승인</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN 2/3 — Editor
+════════════════════════════════════════════ -->
+<div id="screen-editor" class="hidden">
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <span id="top-filename" class="topbar-filename">—</span>
+    <div class="topbar-right">
+      <span id="edit-count-badge" class="badge">편집 0회</span>
+      <button id="btn-download" disabled>다운로드</button>
+      <button id="btn-new-file">새 파일</button>
+    </div>
+  </header>
+
+  <!-- 3-panel workspace -->
+  <div class="workspace">
+
+    <!-- Left: section tree -->
+    <aside class="panel-left">
+      <div class="panel-section-label">문서 구조</div>
+      <div id="section-tree">
+        <div class="tree-empty">업로드 후 표시됩니다.</div>
+      </div>
+      <div class="panel-left-footer">
+        <div class="summary-label">요약</div>
+        <div id="doc-summary">—</div>
+      </div>
+    </aside>
+
+    <!-- Resize handle between left and center panels -->
+    <div id="left-resize-handle" class="resize-handle" title="드래그하여 크기 조절"></div>
+
+    <!-- Center: idle / streaming / result -->
+    <main class="panel-center">
+
+      <div class="center-topbar">
+        <span id="target-badge" class="badge">대상 없음</span>
+        <span id="validation-badge" class="badge hidden"></span>
+        <div class="center-topbar-spacer"></div>
+      </div>
+
+      <div class="center-body">
+
+        <!-- Idle -->
+        <div id="view-idle">
+          <div id="unit-preview" class="hidden">
+            <div class="unit-preview-meta">
+              <span class="unit-preview-type" id="unit-preview-type"></span>
+            </div>
+            <div id="unit-preview-content"></div>
+          </div>
+          <textarea id="edit-request" placeholder="편집 요청을 입력하세요 (Ctrl+Enter로 생성)…"></textarea>
+          <div class="idle-actions">
+            <button id="btn-generate" class="btn-primary">생성</button>
+          </div>
+        </div>
+
+        <!-- Streaming -->
+        <div id="view-streaming">
+          <div id="stream-status" class="stream-status">생성 중…</div>
+          <div id="stream-output"></div>
+        </div>
+
+        <!-- Result -->
+        <div id="view-result">
+
+          <div class="result-box">
+            <div class="box-label">추론</div>
+            <div id="reasoning-text" class="reasoning-body">—</div>
+          </div>
+
+          <div class="diff-grid">
+            <div class="diff-pane">
+              <div class="box-label">이전</div>
+              <div id="diff-before" class="diff-text"></div>
+            </div>
+            <div class="diff-pane diff-pane-after">
+              <div class="box-label diff-label-after">이후</div>
+              <div id="diff-after" class="diff-text"></div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <div class="action-left">
+              <button id="btn-reject" class="btn-danger">거절</button>
+              <button id="btn-retry">다시 생성</button>
+            </div>
+            <div class="action-right">
+              <button id="btn-approve" class="btn-success">승인</button>
+            </div>
+          </div>
+          <div class="reindex-note">승인 시 자동 재색인. 다운로드는 상단에서 가능.</div>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- Right: collapsed handle (shown when panel is hidden but result exists) -->
+    <div id="panel-right-handle" title="컨텍스트 보이기">
+      <span>&#9654;</span>
+      <span class="handle-text">컨텍스트</span>
+    </div>
+
+    <!-- Right: context panel -->
+    <aside id="panel-right">
+      <div class="right-header">
+        <span class="right-header-label">컨텍스트</span>
+        <button id="btn-hide-right">숨기기</button>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="rag">RAG 결과</button>
+        <button class="tab-btn" data-tab="validate">검증</button>
+      </div>
+      <div id="tab-rag" class="tab-pane active"></div>
+      <div id="tab-validate" class="tab-pane"></div>
+    </aside>
+
+  </div><!-- .workspace -->
+</div><!-- #screen-editor -->
+
+<script>
+// ══════════════════════════════════════════════
+//  State
+// ══════════════════════════════════════════════
+const state = {
+  collectionName:    null,
+  filename:          null,
+  editCount:         0,
+  approvedUnitIds:   new Set(),
+  lastRequest:       '',
+  lastResult:        null,   // parsed done-event JSON
+  lastPatch:         null,   // single patch from the done event
+  lastPatches:       [],     // lastPatch wrapped in an array (kept for future use)
+  lastDownloadUrl:   null,
+  editorMode:        'idle', // 'idle' | 'streaming' | 'result'
+  rightPanelOpen:    false,
+  rightPanelHasData: false,
+  selectedUnitId:    null,   // unit_id of the currently selected tree node
+  selectedHeadingId: null,   // heading_id of the parent section (for section-range use)
+  appMode:           null,   // 'edit' | 'draft' | null
+  draftPatches:      [],     // patches collected during draft streaming
+  draftDiffs:        [],     // {unit_id, before, after} for review screen
+  pendingUploadData: null,   // upload response data held between Screen 1 and 1.5/1.6
+  units:             [],     // unit list from /units endpoint (for preview on selection)
+};
+
+// ══════════════════════════════════════════════
+//  DOM refs
+// ══════════════════════════════════════════════
+const $id = id => document.getElementById(id);
+
+const screenUpload      = $id('screen-upload');
+const screenModeSelect  = $id('screen-mode-select');
+const screenDraftInput  = $id('screen-draft-input');
+const screenEditor      = $id('screen-editor');
+const topFilename       = $id('top-filename');
+const editCountBadge    = $id('edit-count-badge');
+const btnDownload       = $id('btn-download');
+const btnNewFile        = $id('btn-new-file');
+const sectionTree       = $id('section-tree');
+const docSummary        = $id('doc-summary');
+const targetBadge       = $id('target-badge');
+const validationBadge   = $id('validation-badge');
+const viewIdle          = $id('view-idle');
+const viewStreaming      = $id('view-streaming');
+const viewResult        = $id('view-result');
+const editRequest       = $id('edit-request');
+const btnGenerate       = $id('btn-generate');
+const streamOutput      = $id('stream-output');
+const streamStatus      = $id('stream-status');
+const reasoningText     = $id('reasoning-text');
+const diffBefore        = $id('diff-before');
+const diffAfter         = $id('diff-after');
+const btnReject         = $id('btn-reject');
+const btnRetry          = $id('btn-retry');
+const btnApprove        = $id('btn-approve');
+const panelRight        = $id('panel-right');
+const panelRightHandle  = $id('panel-right-handle');
+const btnHideRight      = $id('btn-hide-right');
+const tabRag            = $id('tab-rag');
+const tabValidate       = $id('tab-validate');
+const dropZone          = $id('drop-zone');
+const fileInput         = $id('file-input');
+const btnUpload         = $id('btn-upload');
+const selectedFilename  = $id('selected-filename');
+const uploadError       = $id('upload-error');
+const unitPreview        = $id('unit-preview');
+const unitPreviewType    = $id('unit-preview-type');
+const unitPreviewContent = $id('unit-preview-content');
+const modeSelectTitle   = $id('mode-select-title');
+const btnModeEdit       = $id('btn-mode-edit');
+const btnModeDraft      = $id('btn-mode-draft');
+const draftBackground    = $id('draft-background');
+const draftActions       = $id('draft-actions');
+const btnDraftBack       = $id('btn-draft-back');
+const btnDraftStart      = $id('btn-draft-start');
+const draftError         = $id('draft-error');
+const draftProgress      = $id('draft-progress');
+const draftStatus        = $id('draft-status');
+const draftProgressList  = $id('draft-progress-list');
+const draftReview        = $id('draft-review');
+const draftReviewSummary = $id('draft-review-summary');
+const draftReviewList    = $id('draft-review-list');
+const btnDraftApprove    = $id('btn-draft-approve');
+const btnDraftCancel     = $id('btn-draft-cancel');
+
+// ══════════════════════════════════════════════
+//  Screens
+// ══════════════════════════════════════════════
+function showScreen(name) {
+  screenUpload.classList.toggle('hidden',     name !== 'upload');
+  screenModeSelect.classList.toggle('hidden', name !== 'mode-select');
+  screenDraftInput.classList.toggle('hidden', name !== 'draft-input');
+  screenEditor.classList.toggle('hidden',     name !== 'editor');
+}
+
+function setEditorMode(mode) {
+  state.editorMode = mode;
+  viewIdle.style.display      = mode === 'idle'      ? 'flex' : 'none';
+  viewStreaming.style.display  = mode === 'streaming' ? 'flex' : 'none';
+  viewResult.style.display     = mode === 'result'    ? 'flex' : 'none';
+}
+
+// ══════════════════════════════════════════════
+//  Upload — Screen 1
+// ══════════════════════════════════════════════
+let pendingFile = null;
+
+function setPendingFile(file) {
+  uploadError.textContent = '';
+  if (!file.name.toLowerCase().endsWith('.hwpx')) {
+    uploadError.textContent = '.hwpx 파일만 업로드할 수 있습니다.';
+    return;
+  }
+  if (file.size > 50 * 1024 * 1024) {
+    uploadError.textContent = '파일 크기가 50MB를 초과합니다.';
+    return;
+  }
+  pendingFile = file;
+  selectedFilename.textContent = file.name;
+}
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) setPendingFile(f);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) setPendingFile(fileInput.files[0]);
+});
+btnUpload.addEventListener('click', uploadFile);
+
+async function uploadFile() {
+  if (!pendingFile) { uploadError.textContent = '파일을 먼저 선택하세요.'; return; }
+  btnUpload.disabled = true;
+  btnUpload.textContent = '업로드 중…';
+  uploadError.textContent = '';
+  const form = new FormData();
+  form.append('file', pendingFile);
+  try {
+    const res = await fetch('/documents/upload', { method: 'POST', body: form });
+    if (!res.ok) { uploadError.textContent = `업로드 실패 (${res.status}): ${await res.text()}`; return; }
+    showModeSelect(await res.json(), pendingFile.name);
+  } catch (err) {
+    uploadError.textContent = `오류: ${err.message}`;
+  } finally {
+    btnUpload.disabled = false;
+    btnUpload.textContent = '업로드';
+  }
+}
+
+// ══════════════════════════════════════════════
+//  Mode selection — Screen 1.5
+// ══════════════════════════════════════════════
+function showModeSelect(data, originalFilename) {
+  state.pendingUploadData = data;
+  state.filename          = originalFilename;
+  modeSelectTitle.textContent = `${originalFilename} 업로드 완료`;
+  showScreen('mode-select');
+}
+
+btnModeEdit.addEventListener('click', () => {
+  state.appMode = 'edit';
+  initEditor(state.pendingUploadData, state.filename);
+});
+
+btnModeDraft.addEventListener('click', () => {
+  state.appMode      = 'draft';
+  state.draftPatches = [];
+  state.draftDiffs   = [];
+  draftBackground.value = '';
+  draftBackground.classList.remove('hidden');
+  draftActions.classList.remove('hidden');
+  draftError.textContent = '';
+  draftError.classList.remove('hidden');
+  draftProgress.style.display = 'none';
+  draftProgressList.innerHTML = '';
+  draftStatus.textContent = '';
+  draftStatus.classList.remove('active');
+  draftReview.classList.add('hidden');
+  showScreen('draft-input');
+});
+
+// ══════════════════════════════════════════════
+//  Draft input — Screen 1.6
+// ══════════════════════════════════════════════
+btnDraftBack.addEventListener('click', () => showScreen('mode-select'));
+
+btnDraftStart.addEventListener('click', startDraft);
+
+async function startDraft() {
+  const backgroundText = draftBackground.value.trim();
+  if (!backgroundText) { draftBackground.focus(); return; }
+  if (!state.pendingUploadData) return;
+
+  const collectionName = state.pendingUploadData.collection_name;
+  state.draftPatches = [];
+  state.draftDiffs   = [];
+  draftError.textContent = '';
+  draftProgressList.innerHTML = '';
+  draftProgress.style.display = 'flex';
+  draftStatus.classList.add('active');
+  btnDraftStart.disabled = true;
+  btnDraftBack.disabled  = true;
+
+  let res;
+  try {
+    res = await fetch(`/documents/${collectionName}/draft/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ background_text: backgroundText }),
+    });
+  } catch (err) {
+    draftError.textContent = `연결 오류: ${err.message}`;
+    _draftResetButtons();
+    return;
+  }
+  if (!res.ok) {
+    draftError.textContent = `오류 (${res.status}): ${await res.text()}`;
+    _draftResetButtons();
+    return;
+  }
+
+  const reader  = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer       = '';
+  let currentEvent = '';
+  let currentUnitId = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (line.startsWith('event: ')) {
+          currentEvent = line.slice(7).trim();
+          continue;
+        }
+        if (!line.startsWith('data: ')) continue;
+        const payload = line.slice(6);
+
+        if (currentEvent === 'unit_start') {
+          try {
+            const d = JSON.parse(payload);
+            currentUnitId = d.unit_id || '';
+            const total = d.total || '?';
+            const idx   = (d.unit_index ?? 0) + 1;
+            draftStatus.textContent = `${idx} / ${total} 섹션 생성 중…`;
+          } catch { /* ignore */ }
+          currentEvent = '';
+        } else if (currentEvent === 'unit_done') {
+          try {
+            const d = JSON.parse(payload);
+            const mode = d.fill_mode || '';
+            if (d.patch) {
+              state.draftPatches.push(d.patch);
+              state.draftDiffs.push({
+                unit_id: d.patch.unit_id || currentUnitId,
+                before:  d.before || '',
+                after:   d.after  || '',
+                fill_mode: mode,
+              });
+              _appendDraftRow(d.patch.unit_id || currentUnitId, d.after || '', mode);
+            } else if (d.manual) {
+              state.draftDiffs.push({
+                unit_id: currentUnitId,
+                before:  d.before || '',
+                after:   '',
+                fill_mode: mode,
+                manual:  true,
+                guidance: d.guidance || [],
+                parent_heading: d.parent_heading || '',
+                reasoning: d.reasoning || '',
+                skeleton: d.skeleton || null,
+                field:   d.field || 'text',
+                authorText: '',
+              });
+              _appendDraftRow(currentUnitId, '(수동 작성 필요)', mode, {
+                manual: true,
+                guidance: d.guidance || [],
+                skeleton: d.skeleton || null,
+              });
+            } else if (d.skipped) {
+              _appendDraftRow(currentUnitId, '(건너뜀)', mode || 'skip');
+            } else if (d.error) {
+              _appendDraftRow(currentUnitId, `[오류] ${d.error}`, mode);
+            }
+          } catch { /* ignore */ }
+          currentEvent = '';
+        } else if (currentEvent === 'all_done') {
+          try {
+            const d = JSON.parse(payload);
+            draftStatus.textContent = `생성 완료 (${d.total_edited || 0}개 섹션).`;
+            draftStatus.classList.remove('active');
+          } catch { /* ignore */ }
+          currentEvent = '';
+          _showDraftReview();
+          return;
+        } else {
+          // Plain token chunk (no named event) — ignore for progress display.
+          currentEvent = '';
+        }
+      }
+    }
+  } catch (err) {
+    draftError.textContent = `스트리밍 오류: ${err.message}`;
+  } finally {
+    _draftResetButtons();
+  }
+}
+
+const SLOT_BADGE_LABEL = {
+  direct_fill:   'DIRECT',
+  template_fill: 'TEMPLATE',
+  llm_generate:  'AI',
+  author_manual: 'MANUAL',
+  skip:          'SKIP',
+};
+
+function _slotBadgeHtml(mode) {
+  if (!mode) return '';
+  const label = SLOT_BADGE_LABEL[mode] || mode.toUpperCase();
+  return `<span class="slot-badge slot-badge--${esc(mode)}">${esc(label)}</span>`;
+}
+
+function _manualAuthorBoxHtml(idx, diff) {
+  // Inline-authoring box shown below the skeleton/guidance for author_manual
+  // slots.  The textarea is the single source of truth for this slot's
+  // draftManualPatches entry; toolbar buttons manipulate it and trigger the
+  // input handler so patch state stays in sync.
+  const value = diff.authorText || '';
+  const placeholder =
+    diff.skeleton && Array.isArray(diff.skeleton.bullets) && diff.skeleton.bullets.length
+      ? diff.skeleton.bullets.map(b => `• ${b}`).join('\n')
+      : (diff.guidance || []).map(g => `• ${g}`).join('\n') || '여기에 직접 내용을 작성하세요.';
+  return `<div class="manual-author-box" data-manual-idx="${idx}">
+    <div class="manual-author-label">
+      <span>직접 작성</span>
+      <span class="manual-author-counter" data-manual-counter="${idx}">${value.length}자</span>
+    </div>
+    <textarea
+      class="manual-author-textarea"
+      data-manual-input="${idx}"
+      rows="4"
+      placeholder="${esc(placeholder)}"
+    >${esc(value)}</textarea>
+    <div class="manual-author-tools">
+      <button type="button" data-manual-action="template" data-manual-idx="${idx}">템플릿 사용</button>
+      <button type="button" data-manual-action="clear" data-manual-idx="${idx}">비우기</button>
+      <span class="manual-author-status" data-manual-status="${idx}">${
+        value ? '저장됨' : '미작성'
+      }</span>
+    </div>
+  </div>`;
+}
+
+function _skeletonBlockHtml(skeleton, guidance) {
+  if (!skeleton) return '';
+  const bullets = (skeleton.bullets || [])
+    .map(b => `<li>${esc(b)}</li>`).join('');
+  const contract = skeleton.contract
+    ? `<div class="section-skeleton-contract">${esc(skeleton.contract)}</div>`
+    : '';
+  const guide = (guidance && guidance.length)
+    ? `<div class="section-skeleton-guidance">${
+        (guidance.map(g => `• ${esc(g)}`).join('\n')).replace(/\n/g, '<br>')
+      }</div>`
+    : '';
+  const typeTag = skeleton.type
+    ? `<span class="section-skeleton-type-tag">${esc(skeleton.type)}</span>`
+    : '';
+  return `<div class="section-skeleton">
+    <div class="section-skeleton-title">${typeTag}${esc(skeleton.title || '')}</div>
+    ${bullets ? `<ul class="section-skeleton-bullets">${bullets}</ul>` : ''}
+    ${contract}${guide}
+  </div>`;
+}
+
+function _appendDraftRow(unitId, preview, mode, opts) {
+  const row = document.createElement('div');
+  row.className = 'draft-unit-row';
+  if (opts && opts.manual) row.classList.add('draft-unit-row--manual');
+  const badge = _slotBadgeHtml(mode);
+  let extraHtml = '';
+  if (opts && opts.manual) {
+    // Prefer skeleton block; fall back to plain guidance lines if no skeleton.
+    if (opts.skeleton) {
+      extraHtml = _skeletonBlockHtml(opts.skeleton, opts.guidance || []);
+    } else if (opts.guidance && opts.guidance.length) {
+      const gLines = opts.guidance.map(g => `• ${esc(g)}`).join('\n');
+      extraHtml = `<div class="draft-unit-guidance">${esc(gLines)}</div>`;
+    }
+  }
+  row.innerHTML = `<div class="draft-unit-id">${badge}${esc(unitId)}</div>
+    <div class="draft-unit-preview">${esc(preview.slice(0, 160))}</div>${extraHtml}`;
+  draftProgressList.appendChild(row);
+  draftProgressList.scrollTop = draftProgressList.scrollHeight;
+}
+
+function _countManualAuthored() {
+  return state.draftDiffs.filter(d => d.manual && (d.authorText || '').trim()).length;
+}
+
+function _refreshApproveState() {
+  const total = state.draftPatches.length + _countManualAuthored();
+  btnDraftApprove.disabled = total === 0;
+}
+
+function _refreshReviewSummary() {
+  const manualAuthored = _countManualAuthored();
+  const nAuto = state.draftPatches.length;
+  const manualCount = state.draftDiffs.filter(d => d.manual).length;
+  let summary;
+  if (nAuto > 0 && manualCount > 0) {
+    summary = `${nAuto}개 섹션이 자동 생성되었습니다. 추가로 ${manualCount}개 섹션은 수동 작성이 필요합니다 (${manualAuthored}개 작성됨). 아래에서 직접 작성 후 승인하세요.`;
+  } else if (nAuto > 0) {
+    summary = `${nAuto}개 섹션이 생성되었습니다. 아래에서 확인 후 전체 승인하거나 취소하세요.`;
+  } else if (manualCount > 0) {
+    summary = `자동 생성된 섹션이 없습니다. ${manualCount}개 섹션은 수동 작성이 필요합니다 (${manualAuthored}개 작성됨).`;
+  } else {
+    summary = `생성된 섹션이 없습니다. 배경 정보가 충분하지 않아 모든 항목이 건너뛰어졌습니다. 취소 후 다시 시도하세요.`;
+  }
+  draftReviewSummary.textContent = summary;
+}
+
+function _showDraftReview() {
+  // Re-enable approve button — it may be stale-disabled from a prior draft run
+  // in the same session (approveDraft() sets disabled=true but nothing restores it).
+  _refreshApproveState();
+
+  // Hide input-area elements, show review panel.
+  draftBackground.classList.add('hidden');
+  draftActions.classList.add('hidden');
+  draftError.classList.add('hidden');
+  draftProgress.style.display = 'none';
+
+  _refreshReviewSummary();
+
+  draftReviewList.innerHTML = '';
+  for (let i = 0; i < state.draftDiffs.length; i++) {
+    const diff = state.draftDiffs[i];
+    const item = document.createElement('div');
+    item.className = 'draft-diff-item';
+    const badge = _slotBadgeHtml(diff.fill_mode || '');
+    let afterBody;
+    let manualNote = '';
+    let manualAuthor = '';
+    if (diff.manual) {
+      afterBody = diff.authorText
+        ? esc(diff.authorText)
+        : '<em style="color:#7f1d1d">(사용자가 직접 작성)</em>';
+      if (diff.skeleton) {
+        manualNote = _skeletonBlockHtml(diff.skeleton, diff.guidance || []);
+      } else {
+        const gLines = (diff.guidance || []).map(g => `• ${esc(g)}`).join('\n');
+        manualNote = gLines
+          ? `<div class="draft-diff-manual-note">폼 안내:\n${gLines}</div>`
+          : `<div class="draft-diff-manual-note">${esc(diff.reasoning || '수동 작성')}</div>`;
+      }
+      manualAuthor = _manualAuthorBoxHtml(i, diff);
+    } else {
+      afterBody = esc(diff.after || '(없음)');
+    }
+    // Changed (non-manual) slots get a diff toggle
+    const showDiffBtn = (!diff.manual && diff.after)
+      ? `<button type="button" data-diff-idx="${i}">변경점 비교</button>`
+      : '';
+    item.innerHTML =
+      `<div class="draft-diff-badge-row">${badge}</div>` +
+      `<div class="draft-diff-header">${esc(diff.unit_id)}</div>` +
+      `<div class="draft-diff-panes">` +
+        `<div class="draft-diff-before">` +
+          `<div class="draft-diff-pane-label">이전</div>` +
+          esc(diff.before || '(없음)') +
+        `</div>` +
+        `<div class="draft-diff-after" data-after-idx="${i}">` +
+          `<div class="draft-diff-pane-label">이후</div>` +
+          afterBody +
+        `</div>` +
+      `</div>` +
+      manualNote +
+      manualAuthor +
+      (showDiffBtn ? `<div class="draft-diff-actions">${showDiffBtn}</div>` : '') +
+      `<div class="draft-diff-inline-preview hidden" data-diff-slot="${i}"></div>`;
+    draftReviewList.appendChild(item);
+  }
+
+  draftReview.classList.remove('hidden');
+  // Reset full-preview pane between runs
+  const fullPreview = $id('draft-full-preview');
+  if (fullPreview) {
+    fullPreview.classList.add('hidden');
+    fullPreview.innerHTML = '';
+  }
+  const hideBtn = $id('btn-draft-hide-preview');
+  if (hideBtn) hideBtn.classList.add('hidden');
+}
+
+btnDraftApprove.addEventListener('click', approveDraft);
+
+// ── Inline manual authoring (Phase 6-A) ────────────────────
+function _updateManualAfterPane(idx, value) {
+  const pane = draftReviewList.querySelector(`[data-after-idx="${idx}"]`);
+  if (!pane) return;
+  const body = value
+    ? esc(value)
+    : '<em style="color:#7f1d1d">(사용자가 직접 작성)</em>';
+  pane.innerHTML =
+    `<div class="draft-diff-pane-label">이후</div>${body}`;
+}
+
+function _setManualValue(idx, value) {
+  const diff = state.draftDiffs[idx];
+  if (!diff || !diff.manual) return;
+  diff.authorText = value;
+  _updateManualAfterPane(idx, value);
+  const counter = draftReviewList.querySelector(`[data-manual-counter="${idx}"]`);
+  if (counter) counter.textContent = `${value.length}자`;
+  const status = draftReviewList.querySelector(`[data-manual-status="${idx}"]`);
+  if (status) {
+    if (value.trim()) {
+      status.textContent = '저장됨';
+      status.classList.add('manual-author-status--saved');
+    } else {
+      status.textContent = '미작성';
+      status.classList.remove('manual-author-status--saved');
+    }
+  }
+  _refreshApproveState();
+  _refreshReviewSummary();
+}
+
+draftReviewList.addEventListener('input', (ev) => {
+  const ta = ev.target.closest('textarea[data-manual-input]');
+  if (!ta) return;
+  const idx = parseInt(ta.getAttribute('data-manual-input'), 10);
+  if (isNaN(idx)) return;
+  _setManualValue(idx, ta.value);
+});
+
+draftReviewList.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button[data-manual-action]');
+  if (!btn) return;
+  const idx = parseInt(btn.getAttribute('data-manual-idx'), 10);
+  if (isNaN(idx)) return;
+  const action = btn.getAttribute('data-manual-action');
+  const diff = state.draftDiffs[idx];
+  if (!diff || !diff.manual) return;
+  const ta = draftReviewList.querySelector(`textarea[data-manual-input="${idx}"]`);
+  if (!ta) return;
+  if (action === 'template') {
+    const bullets = (diff.skeleton && diff.skeleton.bullets) || [];
+    const tmpl = bullets.length
+      ? bullets.map(b => `- ${b}`).join('\n')
+      : (diff.guidance || []).map(g => `- ${g}`).join('\n');
+    ta.value = tmpl;
+    _setManualValue(idx, ta.value);
+    ta.focus();
+  } else if (action === 'clear') {
+    ta.value = '';
+    _setManualValue(idx, '');
+    ta.focus();
+  }
+});
+
+// Collect any author_manual slots that have user-written content as
+// EditPatch-shaped dicts.  Used by full-preview and approve.
+function _collectManualAuthoredPatches() {
+  const out = [];
+  for (const d of state.draftDiffs) {
+    if (!d.manual) continue;
+    const v = (d.authorText || '').trim();
+    if (!v) continue;
+    out.push({
+      unit_id:   d.unit_id,
+      field:     d.field || 'text',
+      value:     d.authorText,
+      reasoning: '사용자가 직접 작성 (수동 슬롯)',
+    });
+  }
+  return out;
+}
+
+// ── Per-patch diff toggle (delegated) ──────────────────────
+draftReviewList.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button[data-diff-idx]');
+  if (!btn) return;
+  const idx = parseInt(btn.getAttribute('data-diff-idx'), 10);
+  if (isNaN(idx)) return;
+  const slot = draftReviewList.querySelector(`[data-diff-slot="${idx}"]`);
+  if (!slot) return;
+  if (slot.classList.contains('hidden')) {
+    const diff = state.draftDiffs[idx];
+    if (diff) slot.innerHTML = _wordDiffHtml(diff.before || '', diff.after || '');
+    slot.classList.remove('hidden');
+    btn.textContent = '변경점 닫기';
+  } else {
+    slot.classList.add('hidden');
+    btn.textContent = '변경점 비교';
+  }
+});
+
+// ── Full-document preview (server-rendered) ────────────────
+const btnDraftFullPreview = $id('btn-draft-full-preview');
+const btnDraftHidePreview = $id('btn-draft-hide-preview');
+const draftFullPreview    = $id('draft-full-preview');
+
+async function _loadFullPreview() {
+  const cn = (state.pendingUploadData || {}).collection_name;
+  if (!cn || !draftFullPreview) return;
+  draftFullPreview.textContent = '미리보기 생성 중…';
+  draftFullPreview.classList.remove('hidden');
+  if (btnDraftHidePreview) btnDraftHidePreview.classList.remove('hidden');
+  // Pass current patches (including fill_mode) so the preview renders provenance.
+  const patches = [];
+  for (const d of state.draftDiffs) {
+    if (d.manual) {
+      const v = (d.authorText || '').trim();
+      if (!v) continue;
+      patches.push({
+        unit_id: d.unit_id,
+        value: d.authorText,
+        fill_mode: 'author_manual',
+      });
+      continue;
+    }
+    if (!d.after) continue;
+    patches.push({
+      unit_id: d.unit_id,
+      value: d.after,
+      fill_mode: d.fill_mode || '',
+    });
+  }
+  try {
+    const resp = await fetch(`/documents/${encodeURIComponent(cn)}/preview`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({patches, section_id: null}),
+    });
+    if (!resp.ok) {
+      draftFullPreview.textContent = `미리보기 실패: HTTP ${resp.status}`;
+      return;
+    }
+    const data = await resp.json();
+    draftFullPreview.innerHTML = data.html || '(빈 응답)';
+  } catch (err) {
+    draftFullPreview.textContent = `미리보기 실패: ${err.message}`;
+  }
+}
+
+if (btnDraftFullPreview) {
+  btnDraftFullPreview.addEventListener('click', _loadFullPreview);
+}
+if (btnDraftHidePreview) {
+  btnDraftHidePreview.addEventListener('click', () => {
+    if (draftFullPreview) {
+      draftFullPreview.classList.add('hidden');
+      draftFullPreview.innerHTML = '';
+    }
+    btnDraftHidePreview.classList.add('hidden');
+  });
+}
+
+// ── Word-level diff (client-side, matches server renderer shape) ──
+function _wordDiffHtml(before, after) {
+  if (!before && !after) return '';
+  if (!before) return `<ins class="aida-preview-ins">${esc(after)}</ins>`;
+  if (!after) return `<del class="aida-preview-del">${esc(before)}</del>`;
+  const a = before.split(/\s+/).filter(Boolean);
+  const b = after.split(/\s+/).filter(Boolean);
+  // Simple LCS-based diff — good enough for review highlight.
+  const dp = Array.from({length: a.length + 1}, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      if (a[i] === b[j]) dp[i][j] = dp[i + 1][j + 1] + 1;
+      else dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const out = [];
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { out.push(esc(a[i])); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      out.push(`<del class="aida-preview-del">${esc(a[i])}</del>`); i++;
+    } else {
+      out.push(`<ins class="aida-preview-ins">${esc(b[j])}</ins>`); j++;
+    }
+  }
+  while (i < a.length) out.push(`<del class="aida-preview-del">${esc(a[i++])}</del>`);
+  while (j < b.length) out.push(`<ins class="aida-preview-ins">${esc(b[j++])}</ins>`);
+  return out.join(' ');
+}
+
+btnDraftCancel.addEventListener('click', () => {
+  state.draftPatches = [];
+  state.draftDiffs   = [];
+  draftReview.classList.add('hidden');
+  draftBackground.classList.remove('hidden');
+  draftActions.classList.remove('hidden');
+  draftError.textContent = '';
+  draftError.classList.remove('hidden');
+  draftProgressList.innerHTML = '';
+  draftStatus.textContent = '';
+  draftProgress.style.display = 'none';
+  _draftResetButtons();
+});
+
+async function approveDraft() {
+  const collectionName = state.pendingUploadData.collection_name;
+  btnDraftApprove.disabled = true;
+  btnDraftCancel.disabled  = true;
+
+  const manualPatches = _collectManualAuthoredPatches();
+  const combinedPatches = state.draftPatches.concat(manualPatches);
+
+  if (!combinedPatches.length) {
+    initEditor(state.pendingUploadData, state.filename);
+    return;
+  }
+  const outputFilename = `${collectionName}_draft.hwpx`;
+  // Capture URL in a local — initEditor() resets state.lastDownloadUrl to null
+  // and disables btnDownload unconditionally, so we must re-apply after it returns.
+  let downloadUrl = null;
+  let totalApplied = 0;
+  let failureMsg = '';
+  try {
+    const res = await fetch(`/documents/${collectionName}/approve/multi`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        patches: combinedPatches,
+        output_filename: outputFilename,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      downloadUrl = data.download_url || null;
+      totalApplied = data.total_applied || 0;
+      if (totalApplied === 0) {
+        failureMsg = '승인 실패: 어떤 패치도 반영되지 않았습니다.';
+      }
+      // Refresh summary from the re-indexed IR via /units.
+      // pendingUploadData.summary is frozen at upload time (blank for empty forms);
+      // pull the first non-empty heading/paragraph text as a fresh summary label.
+      try {
+        const uRes = await fetch(`/documents/${collectionName}/units`);
+        if (uRes.ok) {
+          const uData = await uRes.json();
+          const firstWithText = (uData.units || []).find(u => u.text && u.text.trim());
+          if (firstWithText) {
+            state.pendingUploadData.summary = firstWithText.text.trim();
+          }
+        }
+      } catch { /* leave summary as-is if units fetch fails */ }
+    } else {
+      const body = await res.text().catch(() => '');
+      failureMsg = `승인 실패 (HTTP ${res.status}): ${body.slice(0, 200) || '서버 오류'}`;
+    }
+  } catch (err) {
+    failureMsg = `승인 실패: ${err.message}`;
+  }
+
+  // Roll back to the review panel on failure so the user does not lose
+  // their manually-written text or the streamed LLM patches.
+  if (failureMsg) {
+    draftError.textContent = failureMsg;
+    draftError.classList.remove('hidden');
+    btnDraftApprove.disabled = false;
+    btnDraftCancel.disabled  = false;
+    return;
+  }
+
+  const appliedShort = (totalApplied < combinedPatches.length)
+    ? ` (${totalApplied}/${combinedPatches.length}개 반영)`
+    : '';
+
+  state.draftPatches = [];
+  state.draftDiffs   = [];
+  initEditor(state.pendingUploadData, state.filename);
+
+  // Re-apply download URL after initEditor() — must happen after because
+  // initEditor() sets btnDownload.disabled = true and lastDownloadUrl = null.
+  if (downloadUrl) {
+    state.lastDownloadUrl  = downloadUrl;
+    btnDownload.disabled   = false;
+    btnDownload.onclick    = () => { window.location.href = downloadUrl; };
+    if (appliedShort) {
+      validationBadge.textContent = `부분 반영${appliedShort}`;
+      validationBadge.className   = 'badge badge-warn';
+      validationBadge.classList.remove('hidden');
+      setTimeout(() => validationBadge.classList.add('hidden'), 6000);
+    } else {
+      validationBadge.textContent = '초안 저장 완료';
+      validationBadge.className   = 'badge badge-success';
+      validationBadge.classList.remove('hidden');
+      setTimeout(() => validationBadge.classList.add('hidden'), 4000);
+    }
+  }
+}
+
+function _draftResetButtons() {
+  btnDraftStart.disabled = false;
+  btnDraftBack.disabled  = false;
+  draftStatus.classList.remove('active');
+}
+
+// ══════════════════════════════════════════════
+//  Editor init
+// ══════════════════════════════════════════════
+function initEditor(data, originalFilename) {
+  state.collectionName    = data.collection_name;
+  state.filename          = originalFilename;
+  state.editCount         = 0;
+  state.lastResult        = null;
+  state.lastPatch         = null;
+  state.lastPatches       = [];
+  state.lastDownloadUrl   = null;
+  state.rightPanelOpen    = false;
+  state.rightPanelHasData = false;
+  state.selectedUnitId    = null;
+  state.selectedHeadingId = null;
+  state.approvedUnitIds.clear();
+
+  topFilename.textContent    = originalFilename;
+  editCountBadge.textContent = '편집 0회';
+  docSummary.textContent     = data.summary || '요약 없음';
+  btnDownload.disabled       = true;
+  btnDownload.onclick        = null;
+
+  targetBadge.textContent  = '대상 없음';
+  targetBadge.className    = 'badge';
+  validationBadge.classList.add('hidden');
+
+  // Show loading state immediately, then fetch the unit tree.
+  buildSectionTree(null);
+
+  setPanelRightOpen(false);
+  setEditorMode('idle');
+  showScreen('editor');
+
+  unitPreview.classList.add('hidden');
+
+  // Async: populate section tree from /units (non-blocking, best-effort).
+  fetch(`/documents/${data.collection_name}/units`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { if (d) buildSectionTree(d.units); })
+    .catch(() => { buildSectionTree([]); });
+}
+
+// ══════════════════════════════════════════════
+//  Section tree
+// ══════════════════════════════════════════════
+
+// Select a unit in the tree and update the target badge.
+// headingId is the parent heading for paragraphs; the unit_id itself for headings.
+function selectUnit(unitId, headingId) {
+  document.querySelectorAll('#section-tree .tree-item.selected')
+    .forEach(el => el.classList.remove('selected'));
+  const el = sectionTree.querySelector(`[data-unit-id="${CSS.escape(unitId)}"]`);
+  if (el) el.classList.add('selected');
+
+  state.selectedUnitId    = unitId;
+  state.selectedHeadingId = headingId;
+
+  targetBadge.textContent = unitId;
+  targetBadge.className   = 'badge badge-accent';
+
+  // Show current content preview in the idle panel.
+  const unit = state.units.find(u => u.unit_id === unitId);
+  if (unit) {
+    let typeLabel;
+    if (unit.unit_type === 'heading') {
+      typeLabel = `헤딩 (깊이 ${unit.depth})`;
+    } else if (unit.unit_type === 'table_cell') {
+      typeLabel = '표 셀';
+    } else {
+      typeLabel = '문단';
+    }
+    unitPreviewType.textContent = typeLabel;
+    const rawText = unit.text || '';
+    if (rawText) {
+      unitPreviewContent.textContent = rawText;
+      unitPreviewContent.classList.remove('empty');
+    } else {
+      unitPreviewContent.textContent = '(빈 칸 — 초안 생성 대상)';
+      unitPreviewContent.classList.add('empty');
+    }
+    unitPreview.classList.remove('hidden');
+  } else {
+    unitPreview.classList.add('hidden');
+  }
+}
+
+// units: null → loading, [] or list → render tree.
+// API shape: {unit_id, unit_type, depth, text, position, parent_heading_id}
+function buildSectionTree(units) {
+  sectionTree.innerHTML = '';
+
+  // Cache unit list for preview lookups in selectUnit().
+  if (units !== null) state.units = units;
+
+  // Loading state
+  if (units === null) {
+    const note = document.createElement('div');
+    note.className = 'tree-empty';
+    note.textContent = '로딩 중…';
+    sectionTree.appendChild(note);
+    return;
+  }
+
+  // Only show depth-1 and depth-2 headings by default.
+  const visibleHeadings = units.filter(u => u.unit_type === 'heading' && u.depth <= 2);
+
+  if (!visibleHeadings.length) {
+    // Fallback: no heading units — render level="main" paragraphs as top-level nodes.
+    const mainParas = units.filter(u => u.unit_type === 'paragraph' && u.level === 'main');
+    if (!mainParas.length) {
+      const note = document.createElement('div');
+      note.className = 'tree-empty';
+      note.textContent = '표시할 항목이 없습니다.';
+      sectionTree.appendChild(note);
+      return;
+    }
+    for (const para of mainParas) {
+      const item = document.createElement('div');
+      item.className = 'tree-item tree-depth-1';
+      item.dataset.unitId = para.unit_id;
+
+      const dot = document.createElement('span');
+      dot.className = `tree-dot${state.approvedUnitIds.has(para.unit_id) ? ' approved' : ''}`;
+
+      const ptext = document.createElement('span');
+      ptext.className = 'tree-text';
+      ptext.textContent = (para.text || '').slice(0, 40);
+      ptext.title = para.text || '';
+
+      item.appendChild(dot);
+      item.appendChild(ptext);
+      item.addEventListener('click', () => selectUnit(para.unit_id, null));
+      sectionTree.appendChild(item);
+    }
+    return;
+  }
+
+  // Index paragraphs by their parent_heading_id.
+  const parasByParent = {};
+  for (const u of units) {
+    if (u.unit_type !== 'paragraph') continue;
+    const pid = u.parent_heading_id;
+    if (!pid) continue;
+    if (!parasByParent[pid]) parasByParent[pid] = [];
+    parasByParent[pid].push(u);
+  }
+
+  for (const heading of visibleHeadings) {
+    const hid   = heading.unit_id;
+    const depth = Math.max(1, Math.min(heading.depth, 2));
+    const paras = parasByParent[hid] || [];
+
+    // ── Heading row ──────────────────────────────
+    const item = document.createElement('div');
+    item.className = `tree-item tree-depth-${depth}`;
+    item.dataset.unitId = hid;
+
+    const toggle = document.createElement('span');
+    toggle.className = 'tree-toggle';
+    toggle.textContent = paras.length ? '▶' : ' ';
+
+    const dot = document.createElement('span');
+    dot.className = `tree-dot${state.approvedUnitIds.has(hid) ? ' approved' : ''}`;
+
+    const text = document.createElement('span');
+    text.className = 'tree-text';
+    text.textContent = heading.text;
+    text.title = heading.text;
+
+    item.appendChild(toggle);
+    item.appendChild(dot);
+    item.appendChild(text);
+    sectionTree.appendChild(item);
+
+    // ── Paragraph leaves (collapsed by default) ──
+    const leaves = [];
+    for (const para of paras) {
+      const paraLevel = para.level || '';
+      const depthClass = paraLevel === 'sub' ? 'tree-depth-4' : 'tree-depth-3';
+      const prefix = paraLevel === 'sub' ? '- ' : 'ㅇ ';
+      const labelText = prefix + (para.text || '').slice(0, 40);
+
+      const pitem = document.createElement('div');
+      pitem.className = `tree-item tree-para ${depthClass} hidden`;
+      pitem.dataset.unitId = para.unit_id;
+
+      const pdot = document.createElement('span');
+      pdot.className = `tree-dot${state.approvedUnitIds.has(para.unit_id) ? ' approved' : ''}`;
+
+      const ptext = document.createElement('span');
+      ptext.className = 'tree-text';
+      ptext.textContent = labelText;
+      ptext.title = para.text || '';
+
+      pitem.appendChild(pdot);
+      pitem.appendChild(ptext);
+
+      pitem.addEventListener('click', e => {
+        e.stopPropagation();
+        selectUnit(para.unit_id, hid);
+      });
+
+      sectionTree.appendChild(pitem);
+      leaves.push(pitem);
+    }
+
+    // Heading click: expand/collapse leaves, then select heading.
+    let expanded = false;
+    item.addEventListener('click', () => {
+      if (leaves.length) {
+        expanded = !expanded;
+        toggle.textContent = expanded ? '▼' : '▶';
+        leaves.forEach(l => l.classList.toggle('hidden', !expanded));
+      }
+      selectUnit(hid, hid);
+    });
+  }
+}
+
+function markSectionApproved(unitId) {
+  if (!unitId) return;
+  state.approvedUnitIds.add(unitId);
+  const dot = sectionTree.querySelector(`[data-unit-id="${CSS.escape(unitId)}"] .tree-dot`);
+  if (dot) dot.classList.add('approved');
+}
+
+// ══════════════════════════════════════════════
+//  Stream — SSE edit
+// ══════════════════════════════════════════════
+btnGenerate.addEventListener('click', startStream);
+editRequest.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') startStream();
+});
+
+async function startStream() {
+  const request = editRequest.value.trim();
+  if (!request) { editRequest.focus(); return; }
+  if (!state.collectionName) return;
+
+  state.lastRequest = request;
+  state.lastResult  = null;
+  state.lastPatch   = null;
+  state.lastPatches = [];
+  state.rightPanelHasData = false;
+
+  streamOutput.textContent = '';
+  targetBadge.textContent  = '생성 중';
+  targetBadge.className    = 'badge badge-accent';
+  validationBadge.classList.add('hidden');
+
+  setEditorMode('streaming');
+  setPanelRightOpen(false);
+
+  let res;
+  try {
+    res = await fetch(`/documents/${state.collectionName}/edit/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ request }),
+    });
+  } catch (err) {
+    return showCenterError(`연결 오류: ${err.message}`);
+  }
+  if (!res.ok) {
+    return showCenterError(`오류 (${res.status}): ${await res.text()}`);
+  }
+
+  const reader  = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer  = '';
+  let isDone  = false;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // keep incomplete trailing line
+
+      for (const line of lines) {
+        if (line.startsWith('event: done')) { isDone = true; continue; }
+        if (line.startsWith('data: ')) {
+          const payload = line.slice(6);
+          if (isDone) {
+            try { handleDone(JSON.parse(payload)); } catch { /* malformed done payload */ }
+            isDone = false;
+          } else {
+            streamOutput.textContent += payload;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    showCenterError(`스트리밍 오류: ${err.message}`);
+  }
+}
+
+function showCenterError(msg) {
+  setEditorMode('idle');
+  targetBadge.textContent = '오류';
+  targetBadge.className   = 'badge badge-warn';
+  validationBadge.textContent = msg;
+  validationBadge.className   = 'badge badge-warn';
+  validationBadge.classList.remove('hidden');
+  setTimeout(() => validationBadge.classList.add('hidden'), 8000);
+}
+
+// ══════════════════════════════════════════════
+//  Done event handler
+// ══════════════════════════════════════════════
+// Done event shape: {valid, patch, before, after, reasoning, error}
+// context_units not included in current server implementation; handled
+// defensively below via (data.context_units || []).
+function handleDone(data) {
+  state.lastResult = data;
+
+  if (data.valid === false) {
+    reasoningText.textContent = data.error || '알 수 없는 오류';
+    diffBefore.textContent    = '';
+    diffAfter.textContent     = '';
+    state.lastPatch   = null;
+    state.lastPatches = [];
+    targetBadge.textContent = '검증 실패';
+    targetBadge.className   = 'badge badge-warn';
+    validationBadge.classList.add('hidden');
+    btnApprove.classList.add('hidden');
+    setEditorMode('result');
+    return;
+  }
+
+  state.lastPatch   = data.patch || null;
+  state.lastPatches = state.lastPatch ? [state.lastPatch] : [];
+  const patch = data.patch || {};
+
+  reasoningText.textContent = data.reasoning || patch.reasoning || '—';
+  diffBefore.textContent    = data.before ?? '';
+  diffAfter.textContent     = data.after  ?? '';
+
+  targetBadge.textContent = patch.unit_id
+    ? `${patch.unit_id} · ${patch.field}`
+    : '결과';
+  targetBadge.className = 'badge badge-accent';
+  validationBadge.classList.add('hidden');
+  btnApprove.classList.remove('hidden');
+
+  populateRagTab(data.context_units || []);
+  populateValidateTab(patch);
+
+  state.rightPanelHasData = true;
+  setEditorMode('result');
+  setPanelRightOpen(true);
+  setActiveTab('rag');
+}
+
+// ══════════════════════════════════════════════
+//  Right panel
+// ══════════════════════════════════════════════
+function setPanelRightOpen(open) {
+  state.rightPanelOpen = open;
+  panelRight.classList.toggle('open', open);
+  panelRightHandle.classList.toggle('visible', !open && state.rightPanelHasData);
+}
+
+btnHideRight.addEventListener('click', () => setPanelRightOpen(false));
+panelRightHandle.addEventListener('click', () => setPanelRightOpen(true));
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+});
+
+function setActiveTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === name));
+  tabRag.classList.toggle('active',      name === 'rag');
+  tabValidate.classList.toggle('active', name === 'validate');
+}
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function populateRagTab(units) {
+  if (!units.length) {
+    tabRag.innerHTML =
+      '<p style="font-size:11px;color:var(--text-muted);padding:4px 0;">컨텍스트 데이터 없음</p>';
+    return;
+  }
+  tabRag.innerHTML = units.map(u => {
+    const score   = typeof u.score === 'number' ? u.score.toFixed(3) : '—';
+    const utype   = u.unit_type || (u.unit_dict && u.unit_dict['$type']) || '—';
+    const snippet = u.unit_dict
+      ? (u.unit_dict.text || u.unit_dict.title || u.unit_dict.embedding_text || '')
+      : '';
+    return `<div class="rag-card">
+      <div class="rag-card-head">
+        <span class="rag-type">${esc(utype)}</span>
+        <span class="rag-score">${esc(score)}</span>
+      </div>
+      <div class="rag-snippet">${esc(snippet.slice(0, 120))}</div>
+    </div>`;
+  }).join('');
+}
+
+function populateValidateTab(patch) {
+  const hasPatch = Boolean(patch.unit_id);
+  const rows = [
+    ['유닛 ID', patch.unit_id || '—',   hasPatch ? 'v-ok' : 'v-fail'],
+    ['필드',    patch.field   || '—',   hasPatch ? 'v-ok' : 'v-fail'],
+    ['값 길이', patch.value != null ? `${patch.value.length}자` : '—', 'v-neutral'],
+    ['패치',    hasPatch ? '완료' : '실패', hasPatch ? 'v-ok' : 'v-fail'],
+  ];
+  tabValidate.innerHTML = rows.map(([k, v, cls]) =>
+    `<div class="validate-row">
+      <span class="validate-key">${esc(k)}</span>
+      <span class="validate-val ${cls}">${esc(String(v))}</span>
+    </div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════════════
+//  Actions — Reject / Retry / Approve
+// ══════════════════════════════════════════════
+btnReject.addEventListener('click', () => {
+  state.lastResult  = null;
+  state.lastPatch   = null;
+  state.lastPatches = [];
+  state.rightPanelHasData = false;
+  setPanelRightOpen(false);
+  setEditorMode('idle');
+  targetBadge.textContent = '대상 없음';
+  targetBadge.className   = 'badge';
+  validationBadge.classList.add('hidden');
+});
+
+btnRetry.addEventListener('click', () => {
+  if (state.lastRequest) editRequest.value = state.lastRequest;
+  state.lastPatch   = null;
+  state.lastPatches = [];
+  startStream();
+});
+
+btnApprove.addEventListener('click', approveEdit);
+
+async function approveEdit() {
+  if (!state.lastPatch) return;
+  const patch    = state.lastPatch;
+  const filename = `${state.collectionName}_edited.hwpx`;
+
+  btnApprove.disabled    = true;
+  btnApprove.textContent = '승인 중…';
+
+  try {
+    const res = await fetch(`/documents/${state.collectionName}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ patch, output_filename: filename }),
+    });
+    if (!res.ok) {
+      alert(`승인 실패 (${res.status}): ${await res.text()}`);
+      return;
+    }
+    const data = await res.json();
+
+    // Update state
+    state.lastDownloadUrl = data.download_url;
+    state.editCount += 1;
+    editCountBadge.textContent = `편집 ${state.editCount}회`;
+    markSectionApproved(patch.unit_id);
+
+    // Enable download button
+    btnDownload.disabled = false;
+    btnDownload.onclick  = () => { window.location.href = state.lastDownloadUrl; };
+
+    // Show re-index result briefly in validation badge
+    const reOk = data.re_indexed === true;
+    validationBadge.textContent = reOk ? '재색인 완료' : '재색인 실패';
+    validationBadge.className   = `badge ${reOk ? 'badge-success' : 'badge-warn'}`;
+    validationBadge.classList.remove('hidden');
+    setTimeout(() => validationBadge.classList.add('hidden'), 4000);
+
+    // Back to idle
+    state.lastResult  = null;
+    state.lastPatch   = null;
+    state.lastPatches = [];
+    state.rightPanelHasData = false;
+    setPanelRightOpen(false);
+    setEditorMode('idle');
+    editRequest.value = '';
+    targetBadge.textContent = '대상 없음';
+    targetBadge.className   = 'badge';
+
+  } catch (err) {
+    alert(`오류: ${err.message}`);
+  } finally {
+    btnApprove.disabled    = false;
+    btnApprove.textContent = '승인';
+  }
+}
+
+// ══════════════════════════════════════════════
+//  Top bar — Download / New file
+// ══════════════════════════════════════════════
+btnNewFile.addEventListener('click', () => {
+  Object.assign(state, {
+    collectionName: null, filename: null, editCount: 0,
+    lastResult: null, lastPatch: null, lastPatches: [], lastDownloadUrl: null,
+    editorMode: 'idle', rightPanelOpen: false, rightPanelHasData: false,
+    selectedUnitId: null, selectedHeadingId: null,
+    appMode: null, draftPatches: [], pendingUploadData: null,
+    units: [],
+  });
+  state.approvedUnitIds.clear();
+  pendingFile = null;
+  fileInput.value = '';
+  selectedFilename.textContent = '파일을 선택하세요';
+  uploadError.textContent = '';
+  showScreen('upload');
+});
+
+// ══════════════════════════════════════════════
+//  Left panel resize handle
+// ══════════════════════════════════════════════
+(function () {
+  const handle   = $id('left-resize-handle');
+  const panelLeft = document.querySelector('.panel-left');
+  let dragging = false;
+  let startX   = 0;
+  let startW   = 0;
+  const MIN_W  = 160;
+  const MAX_W  = 400;
+
+  handle.addEventListener('mousedown', e => {
+    dragging = true;
+    startX   = e.clientX;
+    startW   = panelLeft.getBoundingClientRect().width;
+    handle.classList.add('dragging');
+    document.body.style.cursor    = 'col-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const delta = e.clientX - startX;
+    const newW  = Math.min(MAX_W, Math.max(MIN_W, startW + delta));
+    panelLeft.style.width = `${newW}px`;
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove('dragging');
+    document.body.style.cursor     = '';
+    document.body.style.userSelect = '';
+  });
+})();
+
+// ══════════════════════════════════════════════
+//  Init
+// ══════════════════════════════════════════════
+showScreen('upload');
+</script>
+</body>
+</html>

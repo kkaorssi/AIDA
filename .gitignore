@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# VSCode
+.vscode/
+*.code-workspace
+
+# Docker
+docker-compose.override.yml
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Data
+data/chroma/
+mlruns/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+*.swp
+*.swo
+*~
+.idea/
+
+# docs_file
+uploads/
+outputs/
+
+# Debug export artifacts (AIDA_DEBUG_EXPORT=1)
+debug_runs/
+
+# Inspection bundles (scripts/inspect_hwpx.py)
+inspection_runs/
+
+# Stage-by-stage debug runs (scripts/debug_pipeline_stage.py)
+debug_stage_runs/
+
+# uploads
+uploads/
+tests/fixtures/
